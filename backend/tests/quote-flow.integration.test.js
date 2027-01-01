@@ -66,7 +66,7 @@ suite("quote to payment flow on PostgreSQL", () => {
     return response.json().data;
   }
 
-  const accept = (who, quoteId, body = { dueDate: "2026-12-31" }, headers) =>
+  const accept = (who, quoteId, body = { dueDate: "2099-12-31" }, headers) =>
     api(who, "POST", `/quotes/${quoteId}/accept`, body, headers);
 
   beforeAll(async () => {
@@ -210,7 +210,7 @@ suite("quote to payment flow on PostgreSQL", () => {
     it("accepts the quote and opens its project and payment obligation together", async () => {
       const quote = await createQuote();
       const response = await accept("salesA", quote.id, {
-        dueDate: "2026-12-31",
+        dueDate: "2099-12-31",
         projectName: "Site vitrine",
       });
       expect(response.statusCode).toBe(201);
@@ -227,12 +227,12 @@ suite("quote to payment flow on PostgreSQL", () => {
       });
       // A calendar date leaves the API as the same calendar date, whatever the
       // server's own timezone (this used to come back as the previous day east of UTC).
-      expect(obligation.dueDate).toBe("2026-12-31");
+      expect(obligation.dueDate).toBe("2099-12-31");
       const due = await pool.query(
         "SELECT due_date::text AS due FROM payment_obligations WHERE id = $1",
         [obligation.id],
       );
-      expect(due.rows[0].due).toBe("2026-12-31");
+      expect(due.rows[0].due).toBe("2099-12-31");
 
       const actions = await pool.query(
         "SELECT action FROM audit_logs WHERE tenant_id = $1 AND entity_id = ANY($2) ORDER BY id",
@@ -249,7 +249,7 @@ suite("quote to payment flow on PostgreSQL", () => {
     it("returns the same project when the same quote is accepted again", async () => {
       const quote = await createQuote();
       const first = await accept("salesA", quote.id);
-      const second = await accept("financeA", quote.id, { dueDate: "2027-06-30" });
+      const second = await accept("financeA", quote.id, { dueDate: "2099-06-30" });
       expect(second.statusCode).toBe(200);
       expect(second.json().data.replayed).toBe(true);
       expect(second.json().data.project.id).toBe(first.json().data.project.id);
@@ -301,7 +301,7 @@ suite("quote to payment flow on PostgreSQL", () => {
           acceptQuote(
             sabotaged,
             { tenantId: tenantA, userId: users.salesA },
-            { quoteId: quote.id, dueDate: "2026-12-31" },
+            { quoteId: quote.id, dueDate: "2099-12-31" },
             async () => {},
           ),
         ).rejects.toThrow("simulated failure");
@@ -362,7 +362,7 @@ suite("quote to payment flow on PostgreSQL", () => {
   });
 
   describe("payments", () => {
-    async function acceptedObligation(dueDate = "2026-12-31") {
+    async function acceptedObligation(dueDate = "2099-12-31") {
       const quote = await createQuote();
       const response = await accept("salesA", quote.id, { dueDate });
       return response.json().data.obligation.id;
